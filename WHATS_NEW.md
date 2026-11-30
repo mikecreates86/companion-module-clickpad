@@ -1,6 +1,5 @@
 ## What's new
 
-- **Play and Stop buttons.** Play only ever starts and Stop only ever stops, so a doubled or missed press can never stop a song you meant to start, or start one you meant to stop. Stop stops the click (the pad keeps going), or a pad-only song's pad. In Simple Mode, Play starts the chosen pad and Stop stops it. **Start/Stop** still does both on one button.
-- Update ClickPad too: older versions ignore Play and Stop.
+- **Reconnects by itself when ClickPad opens later.** If Companion started before ClickPad (for example the booth computer before the stage device), the connection could stay at "connecting" until you saved it again. Now it tries again every few seconds and connects within a few seconds of ClickPad opening. Nothing to change on your buttons.
 
-Version 2.0.0 named the module ClickPad again and made the red problem light follow ClickPad.
+Version 2.1.0 added the Play and Stop buttons: Play only ever starts and Stop only ever stops.

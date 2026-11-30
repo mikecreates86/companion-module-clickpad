@@ -9,16 +9,31 @@ export interface ConnectionEvents {
 	onMessage: (text: string) => void
 }
 
+/** Timings in milliseconds; only tests change them. */
+export interface ConnectionTimings {
+	openTimeout: number
+	firstRetryDelay: number
+	maxRetryDelay: number
+}
+
+const DEFAULT_TIMINGS: ConnectionTimings = { openTimeout: 5000, firstRetryDelay: 2000, maxRetryDelay: 10000 }
+
 export class ClickPadConnection {
 	private socket?: WebSocket
 	private retryTimer?: NodeJS.Timeout
-	private retryDelay = 2000
+	private openTimer?: NodeJS.Timeout
+	private readonly timings: ConnectionTimings
+	private retryDelay: number
 	private stopped = false
 
 	constructor(
 		private readonly url: string,
 		private readonly events: ConnectionEvents,
-	) {}
+		timings: Partial<ConnectionTimings> = {},
+	) {
+		this.timings = { ...DEFAULT_TIMINGS, ...timings }
+		this.retryDelay = this.timings.firstRetryDelay
+	}
 
 	start(): void {
 		this.stopped = false
@@ -29,13 +44,8 @@ export class ClickPadConnection {
 		this.stopped = true
 		if (this.retryTimer) clearTimeout(this.retryTimer)
 		this.retryTimer = undefined
-		const socket = this.socket
-		this.socket = undefined
-		try {
-			socket?.close()
-		} catch {
-			// already closed
-		}
+		this.clearOpenTimer()
+		this.abandon(this.socket)
 	}
 
 	/** Sends a command; returns false if not connected (the press is dropped, not queued). */
@@ -56,11 +66,22 @@ export class ClickPadConnection {
 			return
 		}
 		this.socket = socket
+		// Events from a socket given up on (timed out or stopped) are ignored: only the current one counts.
+		this.openTimer = setTimeout(() => {
+			this.openTimer = undefined
+			if (this.socket !== socket) return
+			this.abandon(socket)
+			this.events.onClose('Not connected to ClickPad')
+			this.scheduleRetry()
+		}, this.timings.openTimeout)
 		socket.onopen = () => {
-			this.retryDelay = 2000
+			if (this.socket !== socket) return
+			this.clearOpenTimer()
+			this.retryDelay = this.timings.firstRetryDelay
 			this.events.onOpen()
 		}
 		socket.onmessage = (event) => {
+			if (this.socket !== socket) return
 			if (typeof event.data === 'string') this.events.onMessage(event.data)
 		}
 		socket.onerror = () => {
@@ -68,10 +89,27 @@ export class ClickPadConnection {
 		}
 		socket.onclose = () => {
 			if (this.socket !== socket) return
+			this.clearOpenTimer()
 			this.socket = undefined
 			this.events.onClose('Not connected to ClickPad')
 			this.scheduleRetry()
 		}
+	}
+
+	/** Forgets a socket and closes it; anything it reports afterwards is ignored. */
+	private abandon(socket: WebSocket | undefined): void {
+		if (!socket) return
+		if (this.socket === socket) this.socket = undefined
+		try {
+			socket.close()
+		} catch {
+			// already closed
+		}
+	}
+
+	private clearOpenTimer(): void {
+		if (this.openTimer) clearTimeout(this.openTimer)
+		this.openTimer = undefined
 	}
 
 	private scheduleRetry(): void {
@@ -80,6 +118,6 @@ export class ClickPadConnection {
 			this.retryTimer = undefined
 			this.open()
 		}, this.retryDelay)
-		this.retryDelay = Math.min(this.retryDelay * 2, 10000)
+		this.retryDelay = Math.min(this.retryDelay * 2, this.timings.maxRetryDelay)
 	}
 }

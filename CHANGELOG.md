@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+
+- Reconnects reliably when Companion starts before ClickPad. A connection attempt that reached ClickPad while it was still opening could hang at "connecting" until the connection was saved again. Now any attempt that hasn't connected within 5 seconds is dropped and tried again, so Companion finds ClickPad by itself within a few seconds of it opening.
+
 ## 2.1.0
 
 - New actions **Play** and **Stop**: Play only ever starts (a second press does nothing) and Stop only ever stops (the click; the pad keeps going, or a pad-only song's pad), so a doubled or missed press can never do the opposite. In Simple Mode, Play starts the chosen pad and Stop stops it. Presets for both. Needs ClickPad from November 17, 2026 or later.
